@@ -1,0 +1,27 @@
+.venv/
+__pycache__/
+*.pyc
+/target/
+# Dados e relatório locais, gerados por cada execução
+radar_pncp.sqlite3
+licitascanner.sqlite3
+oportunidades.md
+# Credenciais do WhatsApp
+whatsapp.env
+clientes.json
+# Dados abertos do CNPJ (Receita) e base derivada
+data/rfb/*/
+data/empresas.sqlite3
+# Saídas por execução
+*.log
+leads_bunny_*.csv
+
+# Never publish prospect lists, manuals or local outputs
+propostas*
+carteira*
+leads*.csv
+empresas*
+Manual_*
+*.csv
+!data/municipios.csv
+.env

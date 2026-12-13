@@ -1,0 +1,987 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Licitascanner</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f766e'/%3E%3Ccircle cx='14' cy='14' r='6' fill='none' stroke='white' stroke-width='3'/%3E%3Cpath d='M19 19l6 6' stroke='white' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+:root {
+  --bg: #f6f7f9; --panel: #fff; --panel-2: #f1f3f6; --line: #e2e6ec; --line-2: #cfd6df;
+  --text: #17202b; --muted: #5d6877; --faint: #8a94a3;
+  --accent: #0f766e; --accent-ink: #fff; --accent-soft: #e0f2ef;
+  --good: #15803d; --good-soft: #dcfce7; --warn: #b45309; --warn-soft: #fef3c7;
+  --bad: #b91c1c; --bad-soft: #fee2e2; --info: #1d4ed8; --info-soft: #dbeafe;
+  --shadow: 0 1px 2px rgba(16,24,40,.06), 0 4px 16px rgba(16,24,40,.06);
+  --radius: 10px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1318; --panel: #161b22; --panel-2: #1c222b; --line: #262e39; --line-2: #333d4a;
+    --text: #e6eaf0; --muted: #a0aab8; --faint: #6f7a89;
+    --accent: #2dd4bf; --accent-ink: #062521; --accent-soft: #123532;
+    --good: #4ade80; --good-soft: #13301e; --warn: #fbbf24; --warn-soft: #3a2a0c;
+    --bad: #f87171; --bad-soft: #3b1414; --info: #93c5fd; --info-soft: #172a4a;
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 4px 16px rgba(0,0,0,.3);
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+button, input, select, textarea { font: inherit; color: inherit; }
+a { color: var(--accent); }
+.hidden { display: none !important; }
+
+/* Topo */
+header { position: sticky; top: 0; z-index: 20; background: var(--panel); border-bottom: 1px solid var(--line); }
+.bar { display: flex; align-items: center; gap: 16px; padding: 10px 20px; }
+.brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 16px; letter-spacing: -.01em; white-space: nowrap; }
+.brand svg { flex: none; }
+nav { display: flex; gap: 2px; overflow-x: auto; }
+nav button { background: none; border: 0; padding: 8px 12px; border-radius: 8px; color: var(--muted); cursor: pointer; white-space: nowrap; font-weight: 500; }
+nav button:hover { background: var(--panel-2); color: var(--text); }
+nav button[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); }
+nav .count { font-size: 12px; margin-left: 4px; opacity: .8; }
+.spacer { flex: 1; }
+.updated { color: var(--faint); font-size: 12px; white-space: nowrap; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--line-2); background: var(--panel); padding: 7px 12px; border-radius: 8px; cursor: pointer; font-weight: 500; white-space: nowrap; text-decoration: none; color: var(--text); }
+.btn:hover { background: var(--panel-2); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.small { padding: 4px 9px; font-size: 13px; }
+.btn:disabled { opacity: .5; cursor: default; }
+.scanbar { display: flex; align-items: center; gap: 10px; padding: 8px 20px; background: var(--info-soft); color: var(--info); font-size: 13px; border-top: 1px solid var(--line); }
+.scanbar.done { background: var(--good-soft); color: var(--good); }
+.scanbar.fail { background: var(--bad-soft); color: var(--bad); }
+.spin { width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; flex: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation-duration: 3s; } }
+
+main { padding: 16px 20px 40px; max-width: 1500px; margin: 0 auto; }
+
+/* Filtros */
+.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.filters input[type=search] { flex: 1 1 260px; min-width: 200px; }
+.field { border: 1px solid var(--line-2); background: var(--panel); border-radius: 8px; padding: 7px 10px; }
+.field:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+select.field { padding-right: 6px; }
+.toggle { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); cursor: pointer; user-select: none; padding: 0 4px; }
+.summary { color: var(--muted); font-size: 13px; margin: 0 0 10px; }
+
+/* Lista + detalhe */
+.split { display: grid; grid-template-columns: minmax(340px, 440px) 1fr; gap: 16px; align-items: start; }
+.list { display: flex; flex-direction: column; gap: 6px; }
+.item { display: grid; grid-template-columns: 44px 1fr; gap: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; cursor: pointer; text-align: left; width: 100%; }
+.item:hover { border-color: var(--line-2); }
+.item[aria-current="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.item .t { font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.item .m { color: var(--muted); font-size: 12.5px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.score { width: 44px; height: 44px; border-radius: 10px; display: grid; place-items: center; font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums; }
+.score.hi { background: var(--good-soft); color: var(--good); }
+.score.mid { background: var(--warn-soft); color: var(--warn); }
+.score.lo { background: var(--panel-2); color: var(--muted); }
+.chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--panel-2); color: var(--muted); white-space: nowrap; }
+.chip.good { background: var(--good-soft); color: var(--good); }
+.chip.warn { background: var(--warn-soft); color: var(--warn); }
+.chip.bad { background: var(--bad-soft); color: var(--bad); }
+.chip.info { background: var(--info-soft); color: var(--info); }
+.chip.accent { background: var(--accent-soft); color: var(--accent); }
+.more { margin-top: 6px; }
+
+.detail { position: sticky; top: 70px; max-height: calc(100vh - 86px); overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+.detail .head { padding: 18px 20px 14px; border-bottom: 1px solid var(--line); }
+.detail h2 { margin: 6px 0 4px; font-size: 18px; line-height: 1.3; letter-spacing: -.01em; }
+.detail .sub { color: var(--muted); }
+.back { display: none; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+.facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--line); border-bottom: 1px solid var(--line); }
+.facts div { background: var(--panel); padding: 10px 20px; }
+.facts dt { color: var(--faint); font-size: 12px; }
+.facts dd { margin: 2px 0 0; font-weight: 600; }
+section.block { padding: 16px 20px; border-bottom: 1px solid var(--line); }
+section.block:last-child { border-bottom: 0; }
+section.block h3 { margin: 0 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+.object { white-space: pre-wrap; margin: 0; }
+ul.plain { margin: 0; padding-left: 18px; }
+ul.plain li { margin: 2px 0; }
+textarea.field { width: 100%; min-height: 70px; resize: vertical; }
+.saved { color: var(--good); font-size: 12px; }
+.docs { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.company { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
+.company .row { display: flex; gap: 10px; align-items: flex-start; }
+.company .name { font-weight: 600; }
+.company .meta { color: var(--muted); font-size: 12.5px; }
+.company .score { width: 36px; height: 36px; font-size: 14px; flex: none; }
+.company details { margin-top: 6px; font-size: 13px; color: var(--muted); }
+.company summary { cursor: pointer; color: var(--text); }
+.company .ctl { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
+.company .ctl select { padding: 4px 8px; }
+
+.empty { text-align: center; padding: 60px 20px; color: var(--muted); background: var(--panel); border: 1px dashed var(--line-2); border-radius: var(--radius); }
+.empty h3 { color: var(--text); margin: 0 0 6px; font-size: 16px; }
+.empty p { margin: 0 0 16px; }
+.placeholder { padding: 60px 20px; text-align: center; color: var(--faint); }
+
+/* Funil */
+.board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(220px, 1fr); gap: 12px; overflow-x: auto; padding-bottom: 8px; }
+.col { background: var(--panel-2); border-radius: var(--radius); padding: 10px; min-height: 200px; }
+.col h3 { margin: 0 0 8px; font-size: 13px; display: flex; justify-content: space-between; color: var(--muted); }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin-bottom: 8px; cursor: pointer; width: 100%; text-align: left; }
+.card:hover { border-color: var(--line-2); }
+.card .t { font-weight: 600; font-size: 13px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.card .m { color: var(--muted); font-size: 12px; margin-top: 4px; }
+
+/* Empresas */
+table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; color: var(--muted); font-weight: 600; background: var(--panel-2); white-space: nowrap; }
+td.num { font-variant-numeric: tabular-nums; }
+tr:last-child td { border-bottom: 0; }
+.tender-links { display: flex; flex-direction: column; gap: 2px; }
+.linkish { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; text-align: left; text-decoration: underline; text-underline-offset: 2px; }
+
+/* Formulários */
+.form { max-width: 720px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
+.form h2 { margin: 0 0 4px; font-size: 18px; }
+.form p.lead { color: var(--muted); margin: 0 0 16px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+label.lbl { display: flex; flex-direction: column; gap: 4px; font-weight: 500; font-size: 13px; }
+label.lbl .hint { font-weight: 400; color: var(--faint); font-size: 12px; }
+.formrow { margin-bottom: 12px; }
+
+dialog { border: 0; border-radius: 14px; padding: 0; width: min(640px, calc(100vw - 32px)); background: var(--panel); color: var(--text); box-shadow: 0 20px 60px rgba(0,0,0,.3); }
+dialog::backdrop { background: rgba(10,15,20,.45); }
+dialog .dh { padding: 18px 20px 6px; }
+dialog .dh h2 { margin: 0; font-size: 18px; }
+dialog .dh p { margin: 4px 0 0; color: var(--muted); }
+dialog .db { padding: 12px 20px; max-height: 65vh; overflow: auto; }
+dialog .df { padding: 12px 20px 18px; display: flex; justify-content: flex-end; gap: 8px; border-top: 1px solid var(--line); }
+fieldset { border: 0; padding: 0; margin: 0 0 16px; }
+legend { font-weight: 600; font-size: 13px; margin-bottom: 6px; padding: 0; }
+.checks { display: flex; flex-wrap: wrap; gap: 6px; }
+.pick { position: relative; }
+.pick input { position: absolute; opacity: 0; pointer-events: none; }
+.pick span { display: inline-block; padding: 5px 10px; border: 1px solid var(--line-2); border-radius: 999px; cursor: pointer; user-select: none; font-size: 13px; }
+.pick input:checked + span { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.pick input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ufs .pick span { min-width: 40px; text-align: center; padding: 4px 6px; }
+.opt { display: flex; gap: 8px; align-items: flex-start; margin: 6px 0; cursor: pointer; }
+.opt small { display: block; color: var(--muted); }
+.log { background: var(--panel-2); border-radius: 8px; padding: 10px; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; max-height: 200px; overflow: auto; margin-top: 8px; }
+
+.ai-box { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 8px 0; }
+.ai-box.warn { border-color: var(--warn); background: var(--warn-soft); color: var(--warn); }
+.ai-box.bad { border-color: var(--bad); background: var(--bad-soft); }
+.src { display: block; color: var(--faint); font-size: 12px; margin-top: 1px; }
+.kv { display: grid; grid-template-columns: 160px 1fr; gap: 4px 12px; margin: 0; }
+.kv dt { color: var(--faint); font-size: 12.5px; }
+.kv dd { margin: 0; }
+details.sec { margin-top: 10px; }
+details.sec > summary { cursor: pointer; font-weight: 600; }
+.blocked { color: var(--bad); font-weight: 600; }
+.legal { color: var(--faint); font-size: 12px; margin-top: 10px; }
+.toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 8px; box-shadow: var(--shadow); z-index: 100; font-weight: 500; }
+
+@media (max-width: 900px) {
+  .bar { flex-wrap: wrap; gap: 8px 12px; padding: 10px 16px; }
+  nav { order: 3; width: 100%; }
+  .updated { display: none; }
+  main { padding: 12px 16px 32px; }
+  .split { grid-template-columns: 1fr; }
+  .split.has-detail .list, .split.has-detail .listwrap { display: none; }
+  .split:not(.has-detail) .detail { display: none; }
+  .detail { position: static; max-height: none; }
+  .back { display: inline-flex; }
+  .grid2 { grid-template-columns: 1fr; }
+  .board { grid-auto-columns: 82vw; }
+  .kv { grid-template-columns: 1fr; }
+  .facts { grid-template-columns: 1fr 1fr; }
+  .facts div { padding: 10px 16px; }
+  section.block, .detail .head { padding-left: 16px; padding-right: 16px; }
+  .hide-sm { display: none; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="brand">
+      <svg width="24" height="24" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--accent)"/><circle cx="14" cy="14" r="6" fill="none" stroke="var(--accent-ink)" stroke-width="3"/><path d="M19 19l6 6" stroke="var(--accent-ink)" stroke-width="3" stroke-linecap="round"/></svg>
+      Licitascanner
+    </div>
+    <nav role="tablist" id="tabs">
+      <button role="tab" data-tab="ops" aria-selected="true">Licitações<span class="count" id="c-ops"></span></button>
+      <button role="tab" data-tab="funnel">Funil<span class="count" id="c-funnel"></span></button>
+      <button role="tab" data-tab="companies">Empresas<span class="count" id="c-companies"></span></button>
+      <button role="tab" data-tab="profile">Meu perfil</button>
+    </nav>
+    <div class="spacer"></div>
+    <span class="updated" id="updated"></span>
+    <button class="btn primary" id="open-scan">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      Buscar licitações
+    </button>
+  </div>
+  <div class="scanbar hidden" id="scanbar"></div>
+</header>
+
+<main>
+  <!-- Licitações -->
+  <div id="tab-ops">
+    <div class="filters">
+      <input type="search" class="field" id="q" placeholder="Buscar por objeto, órgão, cidade ou empresa…" aria-label="Buscar">
+      <select class="field" id="f-status" aria-label="Situação">
+        <option value="aberta">Abertas</option>
+        <option value="verificar abertura">A verificar</option>
+        <option value="ativas">Abertas + a verificar</option>
+        <option value="encerrada">Encerradas</option>
+        <option value="">Todas</option>
+      </select>
+      <select class="field" id="f-sector" aria-label="Setor"><option value="">Todos os setores</option></select>
+      <select class="field" id="f-uf" aria-label="UF"><option value="">Todas as UFs</option></select>
+      <select class="field" id="f-score" aria-label="Nota mínima">
+        <option value="0">Qualquer nota</option>
+        <option value="50">Nota 50+</option>
+        <option value="70">Nota 70+</option>
+        <option value="85">Nota 85+</option>
+      </select>
+      <select class="field" id="f-sort" aria-label="Ordenar">
+        <option value="score">Melhor nota</option>
+        <option value="closes">Prazo mais próximo</option>
+        <option value="value">Maior valor</option>
+        <option value="companies">Mais empresas</option>
+      </select>
+      <label class="toggle"><input type="checkbox" id="f-companies"> Com empresas</label>
+      <label class="toggle"><input type="checkbox" id="f-no-block"> Sem bloqueios</label>
+      <label class="toggle"><input type="checkbox" id="f-ai"> Com ficha da IA</label>
+      <label class="toggle"><input type="checkbox" id="f-hide-discarded" checked> Ocultar no-go</label>
+    </div>
+    <p class="summary" id="summary"></p>
+    <div class="split" id="split">
+      <div class="listwrap">
+        <div class="list" id="list"></div>
+        <div class="more" id="more"></div>
+      </div>
+      <aside class="detail" id="detail"><div class="placeholder">Escolha uma licitação para ver detalhes, empresas e preparar a proposta.</div></aside>
+    </div>
+  </div>
+
+  <!-- Funil -->
+  <div id="tab-funnel" class="hidden">
+    <p class="summary">Pipeline do manual: triada → match → contatada → qualificada → contratada → go/no-go → proposta → resultado → execução. Escolha a etapa na aba Licitações. A empresa cliente decide, propõe e executa; aqui você acompanha a assessoria.</p>
+    <div class="board" id="board"></div>
+  </div>
+
+  <!-- Empresas -->
+  <div id="tab-companies" class="hidden">
+    <div class="filters">
+      <input type="search" class="field" id="cq" placeholder="Buscar empresa, categoria ou cidade…" aria-label="Buscar empresa">
+      <select class="field" id="c-status" aria-label="Situação do contato">
+        <option value="">Qualquer contato</option>
+        <option value="__none">Ainda não contatadas</option>
+      </select>
+      <label class="toggle"><input type="checkbox" id="c-open" checked> Só em licitações abertas</label>
+      <label class="toggle"><input type="checkbox" id="c-site"> Com site</label>
+    </div>
+    <p class="summary" id="csummary"></p>
+    <div style="overflow-x:auto"><table id="ctable"></table></div>
+  </div>
+
+  <!-- Perfil -->
+  <div id="tab-profile" class="hidden">
+    <form class="form" id="profile-form">
+      <h2>Meu perfil de consultor</h2>
+      <p class="lead">Esses dados preenchem a mensagem de apresentação às empresas. Ficam só no seu banco local.</p>
+      <div class="grid2 formrow">
+        <label class="lbl">Nome da consultoria<input class="field" name="company"></label>
+        <label class="lbl">CNPJ<span class="hint">opcional</span><input class="field" name="cnpj"></label>
+        <label class="lbl">Responsável<input class="field" name="contact"></label>
+        <label class="lbl">Telefone / WhatsApp<input class="field" name="phone"></label>
+        <label class="lbl">E-mail<input class="field" name="email" type="email"></label>
+        <label class="lbl">Site<input class="field" name="site"></label>
+      </div>
+      <div class="formrow">
+        <label class="lbl">Apresentação curta<span class="hint">Uma ou duas frases sobre a sua assessoria. Prometa processo e redução de risco, nunca vitória ou acesso a órgãos.</span>
+          <textarea class="field" name="pitch" rows="2"></textarea></label>
+      </div>
+      <div class="formrow">
+        <label class="lbl">Mensagem de primeiro contato
+          <span class="hint">Use: {empresa} {objeto} {orgao} {local} {valor} {prazo} {link} {evidencia} {validar} {minha_empresa} {responsavel} {telefone} {email} {apresentacao}. Mantenha a identificação, o aviso de que a empresa participa em nome próprio e a opção de não receber novos contatos (LGPD).</span>
+          <textarea class="field" name="template" rows="11"></textarea></label>
+      </div>
+      <div class="actions"><button class="btn primary" type="submit">Salvar</button><button class="btn" type="button" id="reset-template">Restaurar mensagem padrão</button><span class="saved hidden" id="profile-saved">Salvo</span></div>
+    </form>
+  </div>
+</main>
+
+<dialog id="scan-dialog">
+  <form method="dialog" id="scan-form">
+    <div class="dh">
+      <h2>Buscar licitações</h2>
+      <p>Consulta o PNCP e o Compras.gov.br, classifica, pontua, aplica bloqueios e procura empresas na cidade do órgão.</p>
+    </div>
+    <div class="db">
+      <fieldset><legend>Setores a monitorar</legend><div class="checks" id="s-sectors"></div>
+        <div class="actions" style="margin-top:6px"><button type="button" class="btn small" id="sec-tech">Só tecnologia</button><button type="button" class="btn small" id="sec-all">Todos</button></div></fieldset>
+      <fieldset><legend>Estados <span style="font-weight:400;color:var(--faint)">— nenhum marcado = Brasil inteiro</span></legend>
+        <div class="checks ufs" id="s-ufs"></div>
+        <div class="actions" style="margin-top:6px"><button type="button" class="btn small" id="uf-clear">Limpar</button></div>
+      </fieldset>
+      <fieldset><legend>Faixa de valor que seus clientes atendem (R$)</legend>
+        <div class="grid2">
+          <label class="lbl">De<input class="field" type="number" min="0" step="1000" id="s-min"></label>
+          <label class="lbl">Até<input class="field" type="number" min="0" step="1000" id="s-max"></label>
+        </div>
+        <p class="summary" style="margin:6px 0 0">Fora da faixa a nota cai; mais de 5× acima do teto vira bloqueio.</p>
+      </fieldset>
+      <fieldset><legend>Propostas que encerram nos próximos</legend>
+        <select class="field" id="s-days"><option value="7">7 dias</option><option value="15">15 dias</option><option value="30">30 dias</option><option value="60">60 dias</option></select>
+      </fieldset>
+      <fieldset><legend>Profundidade</legend>
+        <label class="opt"><input type="radio" name="depth" value="rapida"><span>Rápida<small>Primeiras páginas de cada modalidade. Alguns minutos.</small></span></label>
+        <label class="opt"><input type="radio" name="depth" value="completa"><span>Completa<small>Todas as páginas. Pode levar bem mais tempo.</small></span></label>
+        <label class="opt"><input type="checkbox" id="s-companies"><span>Procurar empresas para as 30 melhores<small>Quem já assinou contratos públicos do mesmo objeto (PNCP), completado pelo mapa da cidade. Deixa a busca mais lenta.</small></span></label>
+        <label class="opt"><input type="checkbox" id="s-docs"><span>Ler editais e termos de referência<small>Melhora a análise de riscos e os bloqueios. Deixa a busca mais lenta.</small></span></label>
+        <label class="opt"><input type="checkbox" id="s-ai"><span>Gerar ficha com IA para as 10 melhores<small id="s-ai-hint">Claude lê edital, TR e minuta e extrai requisitos com página de origem. Consome créditos da API.</small></span></label>
+      </fieldset>
+      <p class="summary bad hidden" id="scan-error" style="color:var(--bad)"></p>
+    </div>
+    <div class="df">
+      <button class="btn" value="cancel" formnovalidate>Cancelar</button>
+      <button class="btn primary" id="scan-start" value="default">Iniciar busca</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast hidden" id="toast" role="status"></div>
+
+<script>
+"use strict";
+const UFS = ["AC","AL","AM","AP","BA","CE","DF","ES","GO","MA","MG","MS","MT","PA","PB","PE","PI","PR","RJ","RN","RO","RR","RS","SC","SE","SP","TO"];
+const STAGE_LABEL = { "": "Sem etapa", "triada": "Triada", "match": "Match", "contatada": "Contatada", "qualificada": "Qualificada",
+  "contratada": "Assessoria contratada", "go": "Go", "no-go": "No-go", "proposta enviada": "Proposta enviada", "ganha": "Ganha",
+  "perdida": "Perdida", "execução": "Execução", "encerrada": "Encerrada" };
+const STAGE_CHIP = { "triada": "info", "match": "info", "contatada": "warn", "qualificada": "warn", "contratada": "accent", "go": "good",
+  "no-go": "", "proposta enviada": "accent", "ganha": "good", "perdida": "bad", "execução": "good", "encerrada": "" };
+const CSTATUS_LABEL = { "": "Não contatada", "a contatar": "A contatar", "contatada": "Contatada", "reunião marcada": "Reunião marcada",
+  "qualificada": "Qualificada", "assessoria contratada": "Assessoria contratada", "sem interesse": "Sem interesse", "não contatar": "Não contatar (pediu)" };
+const DECISION = { avancar: ["good", "Avançar"], condicional: ["warn", "Condicional"], descartar: ["bad", "Descartar"], indeterminado: ["", "Indeterminado"] };
+const REQ_CAT = { juridica: "Jurídica", fiscal_social_trabalhista: "Fiscal, social e trabalhista", tecnica: "Técnica", economico_financeira: "Econômico-financeira",
+  produto: "Produto", execucao: "Execução", proposta: "Proposta", outro: "Outros" };
+const ENUM = { exclusiva: "exclusiva ME/EPP", cota_reservada: "cota reservada ME/EPP", preferencia_desempate: "preferência/desempate ME/EPP",
+  sem_beneficio: "sem benefício ME/EPP", indeterminado: "indeterminado", permitido: "permitido", vedado: "vedado", permitida: "permitida",
+  parcial: "parcial", vedada: "vedada", menor_preco: "menor preço", maior_desconto: "maior desconto", tecnica_e_preco: "técnica e preço",
+  melhor_tecnica: "melhor técnica", outro: "outro", item: "por item", lote_grupo: "por lote/grupo", global: "global", sim: "sim", nao: "não" };
+const en = v => ENUM[v] ?? v ?? "";
+const DEFAULT_TEMPLATE = `Olá, equipe {empresa}. Tudo bem?
+
+Sou {responsavel}, da {minha_empresa}. {apresentacao}
+
+Encontrei uma contratação pública de {orgao} ({local}) para:
+{objeto}
+
+• Valor estimado: {valor}
+• Propostas até: {prazo}
+• Edital: {link}
+
+O ponto que parece aderente à sua empresa: {evidencia}.
+Antes de recomendar a participação, eu precisaria validar: {validar}.
+
+Posso enviar um resumo de uma página e conversar 20 minutos? Minha atuação é de assessoria: a empresa decide, participa e executa em seu próprio nome.
+
+Se preferir não receber novos contatos, é só responder "não" que eu não volto a escrever.
+
+{responsavel} · {minha_empresa}
+{telefone} · {email}`;
+
+const S = { data: null, sel: null, tab: "ops", limit: 60, job: null, polling: null };
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const h = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const safeUrl = u => /^https?:\/\//i.test(u || "") ? u : "";
+const money = v => v > 0 ? v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) : "não informado";
+const parseDate = s => { const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(s || ""); return m ? new Date(+m[1], m[2] - 1, +m[3], +(m[4] || 23), +(m[5] || 59)) : null; };
+const brDate = s => { const d = parseDate(s); return d ? d.toLocaleDateString("pt-BR") : "não informado"; };
+const brDateTime = s => { const d = parseDate(s); if (!d) return "não informado"; const hasTime = /T\d{2}:\d{2}/.test(s); return d.toLocaleDateString("pt-BR") + (hasTime ? " às " + d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : ""); };
+function daysLeft(s) {
+  const d = parseDate(s); if (!d) return null;
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const day = new Date(d); day.setHours(0, 0, 0, 0);
+  return Math.round((day - today) / 86400000);
+}
+function deadlineChip(o) {
+  if (o.status === "encerrada") return `<span class="chip">Encerrada</span>`;
+  if (o.status === "verificar abertura") return `<span class="chip warn">Verificar prazo</span>`;
+  const n = daysLeft(o.closes);
+  if (n === null) return "";
+  if (n < 0) return `<span class="chip">Encerrada</span>`;
+  const txt = n === 0 ? "Encerra hoje" : n === 1 ? "Encerra amanhã" : `${n} dias`;
+  return `<span class="chip ${n <= 3 ? "bad" : n <= 7 ? "warn" : ""}">${txt}</span>`;
+}
+const scoreClass = n => n >= 70 ? "hi" : n >= 50 ? "mid" : "lo";
+const norm = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+async function api(path, body) {
+  const opt = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  const r = await fetch(path, opt);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `Erro ${r.status}`);
+  return j;
+}
+let toastTimer;
+function toast(msg) {
+  const t = $("#toast"); t.textContent = msg; t.classList.remove("hidden");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add("hidden"), 2600);
+}
+async function copy(text, msg = "Copiado") {
+  try { await navigator.clipboard.writeText(text); toast(msg); return true; }
+  catch {
+    const ta = document.createElement("textarea"); ta.value = text; document.body.append(ta); ta.select();
+    const ok = document.execCommand("copy"); ta.remove();
+    if (ok) toast(msg);
+    return ok;
+  }
+}
+
+/* ---------- carregamento ---------- */
+async function load() {
+  try { S.data = await api("/api/data"); }
+  catch (e) { $("#list").innerHTML = `<div class="empty"><h3>Não foi possível carregar os dados</h3><p>${h(e.message)}</p></div>`; return; }
+  const sectors = $("#f-sector"), keepS = sectors.value;
+  sectors.innerHTML = `<option value="">Todos os setores</option>` + S.data.sectors.map(s => `<option value="${h(s.slug)}">${h(s.label)}</option>`).join("");
+  sectors.value = keepS;
+  const ufs = [...new Set(S.data.opportunities.map(o => o.uf).filter(Boolean))].sort();
+  const uf = $("#f-uf"), keepU = uf.value;
+  uf.innerHTML = `<option value="">Todas as UFs</option>` + ufs.map(u => `<option>${h(u)}</option>`).join("");
+  uf.value = keepU;
+  $("#updated").textContent = S.data.last_update ? "Atualizado em " + brDateTime(S.data.last_update) : "";
+  const cs = $("#c-status");
+  cs.innerHTML = `<option value="">Qualquer contato</option><option value="__none">Ainda não contatadas</option>` +
+    S.data.company_statuses.filter(Boolean).map(s => `<option value="${h(s)}">${h(CSTATUS_LABEL[s])}</option>`).join("");
+  fillProfile();
+  if (!S.sel && location.hash.length > 1) S.sel = decodeURIComponent(location.hash.slice(1));
+  render();
+}
+const byId = id => S.data?.opportunities.find(o => o.id === id);
+
+/* ---------- abas ---------- */
+function setTab(tab) {
+  S.tab = tab;
+  $$("#tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === tab));
+  ["ops", "funnel", "companies", "profile"].forEach(t => $("#tab-" + t).classList.toggle("hidden", t !== tab));
+  render();
+}
+$("#tabs").addEventListener("click", e => { const b = e.target.closest("button[data-tab]"); if (b) setTab(b.dataset.tab); });
+
+function render() {
+  if (!S.data) return;
+  const ops = S.data.opportunities;
+  $("#c-ops").textContent = ops.filter(o => o.status === "aberta").length || "";
+  $("#c-funnel").textContent = ops.filter(o => o.stage && !["no-go", "encerrada", "perdida"].includes(o.stage)).length || "";
+  $("#c-companies").textContent = companyRows(false).length || "";
+  if (S.tab === "ops") renderOps();
+  if (S.tab === "funnel") renderBoard();
+  if (S.tab === "companies") renderCompanies();
+}
+
+/* ---------- licitações ---------- */
+function filtered() {
+  const q = norm($("#q").value).split(/\s+/).filter(Boolean);
+  const st = $("#f-status").value, sec = $("#f-sector").value, uf = $("#f-uf").value;
+  const min = +$("#f-score").value, withC = $("#f-companies").checked, hideD = $("#f-hide-discarded").checked;
+  const noBlock = $("#f-no-block").checked, withAi = $("#f-ai").checked;
+  let rows = S.data.opportunities.filter(o => {
+    if (st === "ativas" ? o.status === "encerrada" : st && o.status !== st) return false;
+    if (sec && o.sector !== sec) return false;
+    if (uf && o.uf !== uf) return false;
+    if (o.score < min) return false;
+    if (withC && !o.companies.length) return false;
+    if (hideD && o.stage === "no-go") return false;
+    if (noBlock && blockersOf(o).length) return false;
+    if (withAi && !o.ai) return false;
+    if (q.length) {
+      const hay = norm([o.title, o.object, o.agency, o.city, o.uf, o.modality, o.id, o.companies.map(c => c.name).join(" ")].join(" "));
+      if (!q.every(w => hay.includes(w))) return false;
+    }
+    return true;
+  });
+  const sort = $("#f-sort").value;
+  const cl = o => parseDate(o.closes)?.getTime() ?? Infinity;
+  rows.sort(sort === "closes" ? (a, b) => cl(a) - cl(b) : sort === "value" ? (a, b) => b.value - a.value
+    : sort === "companies" ? (a, b) => b.companies.length - a.companies.length || b.score - a.score
+    : (a, b) => b.score - a.score || cl(a) - cl(b));
+  return rows;
+}
+
+function renderOps() {
+  const all = S.data.opportunities;
+  if (!all.length) {
+    $("#summary").textContent = "";
+    $("#split").classList.remove("has-detail");
+    $("#list").innerHTML = `<div class="empty"><h3>Nenhuma licitação ainda</h3><p>Faça a primeira busca para encontrar oportunidades no PNCP.</p><button class="btn primary" data-action="scan">Buscar licitações</button></div>`;
+    $("#more").innerHTML = ""; $("#detail").innerHTML = `<div class="placeholder">Os detalhes aparecem aqui.</div>`;
+    return;
+  }
+  const rows = filtered();
+  const total = rows.reduce((s, o) => s + (o.value > 0 ? o.value : 0), 0);
+  $("#summary").textContent = `${rows.length} licitação(ões)` + (total ? ` · ${money(total)} em valor estimado` : "");
+  $("#list").innerHTML = rows.length ? rows.slice(0, S.limit).map(itemHtml).join("")
+    : `<div class="empty"><h3>Nada com esses filtros</h3><p>Tente “Todas” em situação ou reduza a nota mínima.</p></div>`;
+  $("#more").innerHTML = rows.length > S.limit ? `<button class="btn" data-action="more" style="width:100%">Mostrar mais (${rows.length - S.limit} restantes)</button>` : "";
+  renderDetail();
+}
+
+function itemHtml(o) {
+  const place = [o.city, o.uf].filter(Boolean).join("/");
+  const stage = o.stage ? `<span class="chip ${STAGE_CHIP[o.stage]}">${h(STAGE_LABEL[o.stage])}</span>` : "";
+  const comp = o.companies.length ? `<span class="chip">${o.companies.length} empresa${o.companies.length > 1 ? "s" : ""}</span>` : "";
+  const bl = blockersOf(o).length ? `<span class="chip bad" title="${h(blockersOf(o).join("; "))}">bloqueio</span>` : "";
+  const ai = o.ai ? `<span class="chip ${DECISION[o.ai.decisao_preliminar]?.[0] || ""}">IA: ${h(DECISION[o.ai.decisao_preliminar]?.[1] || "ficha")}</span>` : "";
+  return `<button class="item" data-open="${h(o.id)}" aria-current="${o.id === S.sel}">
+    <div class="score ${scoreClass(o.score)}" title="Nota de viabilidade">${o.score}</div>
+    <div style="min-width:0">
+      <div class="t">${h(o.title)}</div>
+      <div class="m">${h(o.agency || "Órgão não informado")}${place ? " · " + h(place) : ""}</div>
+      <div class="chips"><span class="chip">${h(money(o.value))}</span>${deadlineChip(o)}${bl}${ai}${comp}${stage}</div>
+    </div>
+  </button>`;
+}
+
+function analysisParts(text) {
+  return String(text || "").split(/\.\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ])/).map(s => s.replace(/\.$/, "").trim()).filter(Boolean);
+}
+
+/* Bloqueios das regras e da ficha da IA, sem repetição. */
+function blockersOf(o) {
+  const ai = (o.ai?.bloqueios || []).map(b => b.descricao).filter(Boolean);
+  return [...new Set([...(o.blockers || []), ...ai])];
+}
+const OPTED_OUT = () => new Set(S.data.opportunities.flatMap(o => o.companies.filter(c => c.status === "não contatar").map(c => norm(c.name))));
+function srcHtml(f) {
+  if (!f || !(f.documento || f.trecho)) return "";
+  const where = [f.documento, f.pagina ? "p. " + f.pagina : ""].filter(Boolean).join(", ");
+  return `<span class="src">${h(where)}${f.trecho ? ` — “${h(f.trecho)}”` : ""}</span>`;
+}
+function aiHtml(o) {
+  const m = o.ai_meta || {}, a = o.ai;
+  const can = S.data.ai_enabled, busy = S.job?.running;
+  const api = can ? `<button class="btn small" data-action="analyze" ${busy ? "disabled" : ""}>${a ? "Reanalisar pela API" : "Analisar pela API"}</button>` : "";
+  const manual = `
+    <ol class="plain" style="margin:0 0 8px">
+      <li>Copie o pedido e cole numa conversa com o Claude. Ele traz as instruções do manual, o formato da ficha e os links dos documentos.</li>
+      <li>Se a conversa não conseguir abrir os links, use “com texto dos editais” (baixa os PDFs aqui; demora um pouco).</li>
+      <li>Cole a resposta abaixo e importe.</li>
+    </ol>
+    <div class="actions" style="margin-top:0">
+      <button class="btn small primary" data-action="copy-prompt">Copiar pedido (links)</button>
+      <button class="btn small" data-action="copy-prompt-docs">Copiar pedido com texto dos editais</button>${api}
+    </div>
+    <textarea class="field hidden" id="ai-prompt" readonly style="margin-top:8px;min-height:90px"></textarea>
+    <div class="actions hidden" id="ai-prompt-actions"><button class="btn small" data-action="copy-prompt-again">Copiar</button><span class="summary" id="ai-prompt-info" style="margin:0"></span></div>
+    <textarea class="field" id="ai-paste" style="margin-top:8px" placeholder="Cole aqui a resposta da conversa (o JSON da ficha)…"></textarea>
+    <div class="actions"><button class="btn small" data-action="import-ai">Importar ficha</button></div>`;
+  const err = m.error ? `<div class="ai-box warn">A última análise falhou: ${h(m.error)}${a ? " A ficha abaixo é a anterior." : ""}</div>` : "";
+  if (!a) return `<p class="summary" style="margin:0 0 8px">A ficha de extração reúne requisitos com página de origem, bloqueios, prazos, riscos, lacunas e uma decisão preliminar.</p>${err}${manual}`;
+  const [dc, dl] = DECISION[a.decisao_preliminar] || ["", a.decisao_preliminar];
+  const reqs = a.requisitos || [];
+  const groups = Object.keys(REQ_CAT).map(k => [k, reqs.filter(r => r.categoria === k)]).filter(([, l]) => l.length);
+  const list = (items, fn) => items?.length ? `<ul class="plain">${items.map(fn).join("")}</ul>` : `<p class="summary" style="margin:0">Nenhum identificado.</p>`;
+  const p = a.participacao || {}, j = a.julgamento || {}, e = a.execucao || {}, r = a.recebimento || {}, v = a.valor || {};
+  const kv = rows => `<dl class="kv">${rows.filter(([, x]) => x).map(([k, x]) => `<dt>${h(k)}</dt><dd>${h(x)}</dd>`).join("")}</dl>`;
+  const served = m.served_by && m.served_by !== m.model ? ` (respondido por ${h(m.served_by)})` : "";
+  return `${err}
+    <div class="chips" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+      <span class="chip ${dc}">Decisão preliminar: ${h(dl)}</span><span class="chip">confiança ${h(a.confianca || "?")}</span>
+      ${blockersOf(o).length ? `<span class="chip bad">${blockersOf(o).length} bloqueio(s)</span>` : `<span class="chip good">sem bloqueio identificado</span>`}
+    </div>
+    <p style="margin:0 0 6px">${h(a.resumo)}</p>
+    ${a.justificativa ? `<p class="summary" style="margin:0 0 8px">${h(a.justificativa)}</p>` : ""}
+    ${(a.bloqueios || []).length ? `<div class="ai-box bad"><strong class="blocked">Bloqueios</strong>${list(a.bloqueios, b => `<li>${h(b.descricao)}${srcHtml(b.fonte)}</li>`)}</div>` : ""}
+    ${(a.lacunas || []).length ? `<div class="ai-box"><strong>O que validar antes de recomendar</strong>${list(a.lacunas, x => `<li>${h(x)}</li>`)}</div>` : ""}
+    <details class="sec" open><summary>Prazos</summary>${list(a.prazos, x => `<li><strong>${h(x.evento)}</strong>: ${h(x.data_hora ? brDateTime(x.data_hora) : "não informado")}${srcHtml(x.fonte)}</li>`)}</details>
+    <details class="sec"><summary>Requisitos de habilitação e proposta (${reqs.length})</summary>
+      ${groups.map(([k, l]) => `<h4 style="margin:10px 0 4px">${h(REQ_CAT[k])}</h4>${list(l, x => `<li>${x.obrigatorio ? "" : "<em>(opcional)</em> "}${h(x.descricao)}${srcHtml(x.fonte)}</li>`)}`).join("") || "<p class='summary'>Nenhum requisito extraído.</p>"}
+    </details>
+    <details class="sec"><summary>Participação, julgamento e execução</summary>
+      ${kv([["ME/EPP", en(p.me_epp)], ["Consórcio", en(p.consorcio)], ["Subcontratação", en(p.subcontratacao)], ["Observações", p.observacoes],
+            ["Critério", en(j.criterio)], ["Adjudicação", en(j.adjudicacao)], ["Modo de disputa", j.modo_disputa],
+            ["Valor no edital", v.estimado], ["Orçamento sigiloso", en(v.sigiloso)],
+            ["Local", e.local], ["Remoto", en(e.remoto)], ["Prazo de execução", e.prazo_execucao], ["Vigência", e.vigencia], ["SLA", e.sla], ["Equipe", e.equipe],
+            ["Pagamento", r.condicoes_pagamento], ["Prazo de pagamento", r.prazo_pagamento], ["Garantia", r.garantia_contratual], ["Reajuste", r.reajuste]])}
+      ${(a.objeto?.itens || []).length ? `<h4 style="margin:10px 0 4px">Itens</h4>${list(a.objeto.itens, x => `<li>${h([x.lote && "Lote " + x.lote, x.descricao, [x.quantidade, x.unidade].filter(Boolean).join(" ")].filter(Boolean).join(" — "))}</li>`)}` : ""}
+    </details>
+    <details class="sec"><summary>Riscos (${(a.riscos || []).length})</summary>${list(a.riscos, x => `<li><span class="chip ${x.severidade === "alta" ? "bad" : x.severidade === "media" ? "warn" : ""}">${h(x.severidade)}</span> ${h(x.descricao)}${srcHtml(x.fonte)}</li>`)}</details>
+    <details class="sec"><summary>Perfil de fornecedor</summary><p style="margin:6px 0">${h(a.perfil_fornecedor?.descricao)}</p>
+      ${(a.perfil_fornecedor?.capacidades_obrigatorias || []).length ? list(a.perfil_fornecedor.capacidades_obrigatorias, x => `<li>${h(x)}</li>`) : ""}
+      <p class="summary">Termos de busca: ${h((a.perfil_fornecedor?.termos_busca || []).join(", "))}</p></details>
+    <p class="legal">Rascunho gerado por IA (${h(m.model || "")}${served}) em ${h(brDateTime(m.at))}.
+      ${m.documents ? `Lidos: ${h(m.documents.join(", ") || "nenhum documento")}.` : ""}
+      ${(m.skipped || []).length ? `Não lidos: ${h(m.skipped.join("; "))}.` : ""} ${m.truncated ? "Parte do texto foi cortada por tamanho." : ""}
+      Confira cada item no edital antes de usar; a decisão de participar é da empresa.</p>
+    <details class="sec"><summary>Refazer ou substituir a ficha</summary>${manual}</details>`;
+}
+
+function renderDetail() {
+  const el = $("#detail"), o = byId(S.sel);
+  $("#split").classList.toggle("has-detail", !!o);
+  if (!o) { el.innerHTML = `<div class="placeholder">Escolha uma licitação para ver detalhes, empresas e preparar a proposta.</div>`; return; }
+  const place = [o.city, o.uf].filter(Boolean).join(" / ");
+  const url = safeUrl(o.url);
+  const docs = o.documents.filter(d => safeUrl(d.url));
+  const stageOpts = S.data.stages.map(s => `<option value="${h(s)}" ${s === o.stage ? "selected" : ""}>${h(STAGE_LABEL[s])}</option>`).join("");
+  el.innerHTML = `
+    <div class="head">
+      <button class="btn small back" data-action="back">← Voltar</button>
+      <div class="chips" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
+        <span class="chip ${o.score >= 70 ? "good" : o.score >= 50 ? "warn" : ""}">Nota ${o.score}/100</span>
+        <span class="chip">${h(o.sector_label)}</span>${deadlineChip(o)}
+      </div>
+      <h2>${h(o.title)}</h2>
+      <div class="sub">${h(o.agency || "Órgão não informado")}${place ? " · " + h(place) : ""}</div>
+      <div class="actions">
+        <label class="toggle" style="color:var(--text);padding:0">Etapa
+          <select class="field" data-stage="${h(o.id)}" style="padding:5px 8px">${stageOpts}</select></label>
+        ${o.stage ? "" : `<button class="btn small primary" data-quick-stage="triada">Marcar como triada</button>`}
+        ${url ? `<a class="btn small" href="${h(url)}" target="_blank" rel="noopener noreferrer">Abrir no PNCP ↗</a>` : ""}
+        <button class="btn small" data-action="copy-summary">Copiar resumo de uma página</button>
+        <button class="btn small" data-action="copy-gonogo">Copiar ata go/no-go</button>
+      </div>
+    </div>
+    <dl class="facts" style="margin:0">
+      <div><dt>Valor estimado</dt><dd>${h(money(o.value))}</dd></div>
+      <div><dt>Propostas até</dt><dd>${h(brDateTime(o.closes))}</dd></div>
+      <div><dt>Modalidade</dt><dd>${h(o.modality || "não informada")}</dd></div>
+      <div><dt>Publicação</dt><dd>${h(brDate(o.published))}</dd></div>
+    </dl>
+    <section class="block"><h3>Objeto</h3><p class="object">${h(o.object || o.title)}</p></section>
+    ${blockersOf(o).length ? `<section class="block"><h3 class="blocked">Bloqueios prováveis</h3><ul class="plain">${blockersOf(o).map(b => `<li>${h(b)}</li>`).join("")}</ul>
+      <p class="summary" style="margin:6px 0 0">Qualquer bloqueio obrigatório confirmado = no-go, salvo se esclarecimento ou documento preexistente resolver a tempo.</p></section>` : ""}
+    <section class="block"><h3>Ficha da IA <span class="chip" title="Rascunho; confira o edital">rascunho</span></h3>${aiHtml(o)}</section>
+    <section class="block"><h3>Riscos e requisitos <span class="chip" title="Triagem automática por palavras; confira o edital">regras</span></h3>
+      <ul class="plain">${analysisParts(o.analysis).map(p => `<li>${h(p)}</li>`).join("") || "<li>Sem análise.</li>"}</ul>
+      ${docs.length ? `<h3 style="margin-top:14px">Documentos</h3><div class="docs">${docs.map(d => `<a class="btn small" href="${h(safeUrl(d.url))}" target="_blank" rel="noopener noreferrer">${h(d.title)} ↗</a>`).join("")}</div>` : ""}
+    </section>
+    <section class="block"><h3>Minhas anotações <span class="saved hidden" id="notes-saved">Salvo</span></h3>
+      <textarea class="field" id="notes" placeholder="Prazos internos, dúvidas sobre o edital, preço pensado…">${h(o.notes)}</textarea>
+    </section>
+    <section class="block"><h3>Empresas que poderiam disputar <span class="chip">${o.companies.length}</span>
+      <button class="btn small" data-action="match" style="margin-left:auto" ${S.job?.running ? "disabled" : ""}>${o.companies.length ? "Buscar de novo" : "Buscar empresas"}</button></h3>
+      ${o.companies.length ? `<p class="summary">Primeiro quem já assinou contratos públicos do mesmo objeto (PNCP), depois empresas do mapa na cidade do órgão. Histórico indica competência, não garante habilitação: valide atestados, porte, caixa e interesse na conversa de qualificação.</p>` + o.companies.map((c, i) => companyHtml(o, c, i)).join("")
+        : `<p class="summary" style="margin:0">Nenhuma empresa associada ainda. “Buscar empresas” procura quem já forneceu este objeto a órgãos públicos e completa com o mapa. Se você importou a ficha da IA, a busca usa a descrição do objeto dela.</p>`}
+    </section>`;
+}
+
+function companyHtml(o, c, i) {
+  const site = safeUrl(c.website);
+  const opts = S.data.company_statuses.map(s => `<option value="${h(s)}" ${s === c.status ? "selected" : ""}>${h(CSTATUS_LABEL[s])}</option>`).join("");
+  const conf = { alta: "good", "média": "warn", media: "warn", baixa: "" }[c.confidence] ?? "";
+  const optedOut = c.status === "não contatar" || OPTED_OUT().has(norm(c.name));
+  return `<div class="company">
+    <div class="row">
+      <div class="score ${scoreClass(c.score)}" title="Aderência 0–100">${c.score}</div>
+      <div style="min-width:0;flex:1">
+        <div class="name">${h(c.name)}</div>
+        <div class="meta">${[c.cnpj ? "CNPJ " + c.cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5") : "", c.category, c.address].filter(Boolean).map(h).join(" · ") || "Sem categoria"}</div>
+        <div class="chips" style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">
+          <span class="chip ${conf}">confiança ${h(c.confidence)}</span><span class="chip">${h(c.source)}</span>
+          ${c.blockers ? `<span class="chip bad">bloqueio</span>` : ""}${optedOut ? `<span class="chip bad">não contatar</span>` : ""}
+        </div>
+      </div>
+    </div>
+    <details><summary>Por que aparece e o que validar</summary>
+      ${c.blockers ? `<p style="margin:6px 0 2px" class="blocked">Bloqueio: ${h(c.blockers)}</p>` : ""}
+      <p style="margin:6px 0 2px"><strong>Evidências:</strong> ${h(c.evidence || "—")}</p>
+      <p style="margin:2px 0"><strong>Validar:</strong> ${h(c.gaps || "—")}</p>
+      ${(c.contracts || []).length ? `<p style="margin:6px 0 2px"><strong>Contratos semelhantes:</strong></p><div class="docs">${c.contracts.filter(d => safeUrl(d.url)).map(d => `<a class="btn small" href="${h(safeUrl(d.url))}" target="_blank" rel="noopener noreferrer">${h(d.title)} ↗</a>`).join("")}</div>` : ""}
+    </details>
+    <div class="ctl">
+      <select class="field" data-cstatus="${i}" aria-label="Situação do contato">${opts}</select>
+      ${optedOut ? `<span class="summary" style="margin:0">Pediu para não ser contatada.</span>` : `<button class="btn small" data-msg="${i}">Copiar mensagem</button>`}
+      ${site ? `<a class="btn small" href="${h(site)}" target="_blank" rel="noopener noreferrer">Site ↗</a>` : ""}
+      <a class="btn small" href="https://www.google.com/search?q=${encodeURIComponent(c.name + " " + (o.city || "") + " " + (o.uf || ""))}" target="_blank" rel="noopener noreferrer">Pesquisar ↗</a>
+    </div>
+  </div>`;
+}
+
+function evidenceFor(o, c) {
+  const parts = String(c?.evidence || "").split(";").map(x => x.trim().replace(/\s*\([+-]\d+[^)]*\)/, ""))
+    .filter(x => x && !/^fonte:|^CNPJ público|^razão social|^porte|^início/.test(x));
+  if (parts.length) return parts.slice(0, 2).join("; ");
+  return o.ai?.perfil_fornecedor?.descricao || "atividade relacionada ao objeto";
+}
+function toValidate(o, c) {
+  const items = (o.ai?.lacunas || []).length ? o.ai.lacunas : String(c?.gaps || "").split(";").map(x => x.trim()).filter(Boolean);
+  return items.slice(0, 3).join("; ") || "atestados, documentos de habilitação e capacidade de entrega";
+}
+function fill(tpl, o, c) {
+  const p = S.data.profile || {};
+  const vars = { evidencia: evidenceFor(o, c), validar: toValidate(o, c),
+    empresa: c?.name || "", objeto: o.title, orgao: o.agency || "", local: [o.city, o.uf].filter(Boolean).join("/"),
+    valor: money(o.value), prazo: brDateTime(o.closes), link: o.url, minha_empresa: p.company || "[sua empresa]",
+    responsavel: p.contact || "[seu nome]", telefone: p.phone || "", email: p.email || "", apresentacao: p.pitch || "",
+  };
+  return tpl.replace(/\{(\w+)\}/g, (m, k) => k in vars ? vars[k] : m).replace(/\n{3,}/g, "\n\n").replace(/ +\n/g, "\n").trim();
+}
+/* Resumo de uma página (manual, modelo 22.1). */
+function summaryText(o) {
+  const a = o.ai || {}, line = x => x || "a confirmar";
+  const prazos = (a.prazos || []).map(x => `${x.evento}: ${x.data_hora ? brDateTime(x.data_hora) : "não informado"}`).join(" | ");
+  const itens = (a.objeto?.itens || []).slice(0, 5).map(x => [x.descricao, [x.quantidade, x.unidade].filter(Boolean).join(" ")].filter(Boolean).join(" — ")).join("; ");
+  return [
+    `Identificação: ${o.agency || "órgão não informado"} | ${o.id} | ${o.modality || "modalidade não informada"} | ${o.url} | propostas até ${brDateTime(o.closes)}`,
+    `Objeto: ${a.objeto?.descricao || o.title}`,
+    `Valor/itens: ${money(o.value)}${itens ? " — " + itens : ""}`,
+    `Por que combina: ${line(a.perfil_fornecedor?.descricao)}`,
+    `Bloqueios: ${blockersOf(o).join("; ") || "nenhum identificado (confirmar no edital)"}`,
+    `Lacunas: ${(a.lacunas || []).slice(0, 5).join("; ") || "a levantar"}`,
+    `Preço/caixa: cotação ____; piso ____; pagamento: ${line(a.recebimento?.prazo_pagamento)}; garantia: ${line(a.recebimento?.garantia_contratual)}`,
+    `Prazos: ${prazos || "propostas até " + brDateTime(o.closes)}`,
+    `Recomendação: ${a.decisao_preliminar ? (DECISION[a.decisao_preliminar]?.[1] || a.decisao_preliminar) + " (preliminar, gerada por IA; validar)" : "avançar / condicional / descartar"}`,
+    `Próxima ação: responsável ____ até ____`,
+  ].join("\n");
+}
+/* Ata de go/no-go (manual, modelo 22.2). */
+function goNoGoText(o) {
+  return [`Processo: ${o.id} — ${o.title}`, `Órgão: ${o.agency || ""}`, `Data: ${new Date().toLocaleDateString("pt-BR")}  Participantes: ____`,
+    `Decisão: GO / NO-GO / CONDICIONAL`, `Condições para avançar: ____`, `Preço de abertura: ____  Piso: ____  Autonomia do operador: ____`,
+    `Bloqueios avaliados: ${blockersOf(o).join("; ") || "nenhum identificado"}`, `Riscos aceitos e mitigação: ____`,
+    `Documentos pendentes e prazo: ____`, `Responsável por proposta: ____  por portal: ____  por assinatura: ____`,
+    `Aprovação do representante legal da empresa: ____`].join("\n");
+}
+
+async function setStage(id, stage, notes) {
+  const o = byId(id); if (!o) return;
+  await api("/api/pipeline", { id, stage, notes: notes ?? o.notes });
+  o.stage = stage; if (notes !== undefined) o.notes = notes;
+}
+
+$("#list").addEventListener("click", e => { const b = e.target.closest("[data-open]"); if (b) openOp(b.dataset.open); });
+function openOp(id) {
+  S.sel = id; history.replaceState(null, "", "#" + encodeURIComponent(id));
+  if (S.tab !== "ops") setTab("ops"); else renderOps();
+  if (matchMedia("(max-width: 900px)").matches) window.scrollTo(0, 0);
+  $("#detail").scrollTop = 0;
+}
+
+$("#detail").addEventListener("change", async e => {
+  const o = byId(S.sel); if (!o) return;
+  try {
+    if (e.target.dataset.stage !== undefined) { await setStage(o.id, e.target.value); toast("Etapa atualizada"); render(); }
+    if (e.target.dataset.cstatus !== undefined) {
+      const c = o.companies[+e.target.dataset.cstatus];
+      await api("/api/company", { id: o.id, company: c.name, status: e.target.value, notes: c.notes });
+      c.status = e.target.value; toast("Contato atualizado"); render();
+    }
+  } catch (err) { toast(err.message); }
+});
+$("#detail").addEventListener("click", async e => {
+  const o = byId(S.sel); if (!o) return;
+  const t = e.target.closest("button"); if (!t) return;
+  if (t.dataset.action === "back") { S.sel = null; history.replaceState(null, "", location.pathname); renderOps(); }
+  if (t.dataset.action === "copy-summary") copy(summaryText(o), "Resumo copiado");
+  if (t.dataset.action === "copy-gonogo") copy(goNoGoText(o), "Ata copiada");
+  if (t.dataset.action === "copy-prompt" || t.dataset.action === "copy-prompt-docs") {
+    const docs = t.dataset.action === "copy-prompt-docs";
+    const info = $("#ai-prompt-info");
+    t.disabled = true; if (docs) toast("Baixando e lendo os editais…");
+    try {
+      const r = await api(`/api/prompt?id=${encodeURIComponent(o.id)}${docs ? "&docs=1" : ""}`);
+      $("#ai-prompt").value = r.text; $("#ai-prompt").classList.remove("hidden"); $("#ai-prompt-actions").classList.remove("hidden");
+      info.textContent = `${Math.round(r.text.length / 1000)} mil caracteres` + (r.skipped?.length ? ` · não lidos: ${r.skipped.join("; ")}` : "");
+      if (!await copy(r.text, "Pedido copiado — cole numa conversa com o Claude")) toast("Clique em Copiar para levar o pedido");
+    } catch (err) { toast(err.message); }
+    t.disabled = false;
+  }
+  if (t.dataset.action === "copy-prompt-again") copy($("#ai-prompt").value, "Pedido copiado — cole numa conversa com o Claude");
+  if (t.dataset.action === "import-ai") {
+    try {
+      const r = await api("/api/ai-import", { id: o.id, text: $("#ai-paste").value });
+      o.ai = r.ai; o.ai_meta = { model: "conversa com o Claude (colada)", source: "manual", at: new Date().toISOString().slice(0, 19) };
+      toast("Ficha importada — use “Buscar de novo” nas empresas para aproveitar a descrição da ficha"); render();
+    } catch (err) { toast(err.message); }
+  }
+  if (t.dataset.action === "match") {
+    try { await api("/api/match", { id: o.id }); toast("Buscando empresas…"); pollScan(); }
+    catch (err) { toast(err.message); }
+  }
+  if (t.dataset.action === "analyze") {
+    try { await api("/api/analyze", { id: o.id }); toast("Análise iniciada"); pollScan(); }
+    catch (err) { toast(err.message); }
+  }
+  if (t.dataset.quickStage) { try { await setStage(o.id, t.dataset.quickStage); toast("Adicionada ao funil"); render(); } catch (err) { toast(err.message); } }
+  if (t.dataset.msg !== undefined) {
+    const c = o.companies[+t.dataset.msg];
+    copy(fill(S.data.profile?.template || DEFAULT_TEMPLATE, o, c), "Mensagem copiada — cole no WhatsApp ou e-mail");
+    if (!c.status) {
+      try { await api("/api/company", { id: o.id, company: c.name, status: "contatada", notes: c.notes }); c.status = "contatada"; render(); } catch {}
+    }
+  }
+});
+$("#detail").addEventListener("focusout", async e => {
+  if (e.target.id !== "notes") return;
+  const o = byId(S.sel); if (!o || e.target.value === o.notes) return;
+  try { await setStage(o.id, o.stage, e.target.value); $("#notes-saved")?.classList.remove("hidden"); } catch (err) { toast(err.message); }
+});
+
+["#q", "#f-status", "#f-sector", "#f-uf", "#f-score", "#f-sort", "#f-companies", "#f-no-block", "#f-ai", "#f-hide-discarded"].forEach(s =>
+  $(s).addEventListener(s === "#q" ? "input" : "change", () => { S.limit = 60; renderOps(); }));
+document.addEventListener("click", e => {
+  const a = e.target.closest("[data-action]"); if (!a) return;
+  if (a.dataset.action === "more") { S.limit += 60; renderOps(); }
+  if (a.dataset.action === "scan") openScan();
+});
+
+/* ---------- funil ---------- */
+function renderBoard() {
+  const stages = S.data.stages.filter(Boolean);
+  const ops = S.data.opportunities;
+  $("#board").innerHTML = stages.map(st => {
+    const items = ops.filter(o => o.stage === st).sort((a, b) => (parseDate(a.closes)?.getTime() ?? Infinity) - (parseDate(b.closes)?.getTime() ?? Infinity));
+    return `<div class="col"><h3><span>${h(STAGE_LABEL[st])}</span><span>${items.length}</span></h3>
+      ${items.map(o => `<button class="card" data-open="${h(o.id)}">
+        <div class="t">${h(o.title)}</div>
+        <div class="m">${h(money(o.value))} · ${h(o.uf || "")}</div>
+        <div class="chips" style="display:flex;gap:4px;flex-wrap:wrap;margin-top:6px">${deadlineChip(o)}<span class="chip">nota ${o.score}</span></div>
+      </button>`).join("") || `<p class="summary" style="font-size:12px">Nada aqui.</p>`}
+    </div>`;
+  }).join("");
+}
+$("#board").addEventListener("click", e => { const b = e.target.closest("[data-open]"); if (b) openOp(b.dataset.open); });
+
+/* ---------- empresas ---------- */
+function companyRows(applyFilters = true) {
+  const map = new Map();
+  for (const o of S.data.opportunities) {
+    if (applyFilters && $("#c-open").checked && o.status !== "aberta") continue;
+    for (const c of o.companies) {
+      const key = norm(c.name) + "|" + norm(o.city);
+      let r = map.get(key);
+      if (!r) map.set(key, r = { name: c.name, category: c.category, address: c.address, website: c.website, city: [o.city, o.uf].filter(Boolean).join("/"), best: 0, tenders: [], statuses: new Set() });
+      r.best = Math.max(r.best, c.score);
+      if (!r.website && c.website) r.website = c.website;
+      r.tenders.push({ o, c });
+      if (c.status) r.statuses.add(c.status);
+    }
+  }
+  let rows = [...map.values()];
+  if (applyFilters) {
+    const q = norm($("#cq").value).split(/\s+/).filter(Boolean), st = $("#c-status").value;
+    rows = rows.filter(r => {
+      if ($("#c-site").checked && !safeUrl(r.website)) return false;
+      if (st === "__none" && r.statuses.size) return false;
+      if (st && st !== "__none" && !r.statuses.has(st)) return false;
+      const hay = norm([r.name, r.category, r.address, r.city].join(" "));
+      return q.every(w => hay.includes(w));
+    });
+  }
+  return rows.sort((a, b) => b.best - a.best || b.tenders.length - a.tenders.length);
+}
+function renderCompanies() {
+  const rows = companyRows();
+  $("#csummary").textContent = `${rows.length} empresa(s) encontradas nas cidades das licitações`;
+  if (!rows.length) { $("#ctable").innerHTML = `<tr><td><div class="placeholder">Nenhuma empresa com esses filtros. Rode uma busca com “Procurar empresas” marcado.</div></td></tr>`; return; }
+  $("#ctable").innerHTML = `<thead><tr><th>Aderência</th><th>Empresa</th><th class="hide-sm">Cidade</th><th>Licitações</th><th class="hide-sm">Contato</th></tr></thead><tbody>` +
+    rows.slice(0, 300).map(r => {
+      const site = safeUrl(r.website);
+      return `<tr>
+        <td class="num"><div class="score ${scoreClass(r.best)}" style="width:36px;height:36px;font-size:14px">${r.best}</div></td>
+        <td><strong>${h(r.name)}</strong><div class="summary" style="margin:0">${h(r.category || "")}</div>
+          ${site ? `<a href="${h(site)}" target="_blank" rel="noopener noreferrer">${h(site.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""))}</a>` : ""}</td>
+        <td class="hide-sm">${h(r.city)}</td>
+        <td><div class="tender-links">${r.tenders.slice(0, 4).map(t => `<button class="linkish" data-open="${h(t.o.id)}">${h(t.o.title.slice(0, 70))}${t.o.title.length > 70 ? "…" : ""}</button>`).join("")}${r.tenders.length > 4 ? `<span class="summary" style="margin:0">+${r.tenders.length - 4}</span>` : ""}</div></td>
+        <td class="hide-sm">${r.statuses.size ? [...r.statuses].map(s => `<span class="chip accent">${h(CSTATUS_LABEL[s])}</span>`).join(" ") : `<span class="chip">Não contatada</span>`}</td>
+      </tr>`;
+    }).join("") + `</tbody>`;
+}
+["#cq", "#c-status", "#c-open", "#c-site"].forEach(s => $(s).addEventListener(s === "#cq" ? "input" : "change", renderCompanies));
+$("#ctable").addEventListener("click", e => { const b = e.target.closest("[data-open]"); if (b) openOp(b.dataset.open); });
+
+/* ---------- perfil ---------- */
+function fillProfile() {
+  const f = $("#profile-form"), p = S.data.profile || {};
+  if (f.dataset.filled) return;
+  for (const el of f.elements) if (el.name) el.value = p[el.name] ?? "";
+  if (!f.elements.template.value) f.elements.template.value = DEFAULT_TEMPLATE;
+  f.dataset.filled = "1";
+}
+$("#profile-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const body = {}; for (const el of e.target.elements) if (el.name) body[el.name] = el.value.trim();
+  try { await api("/api/profile", body); S.data.profile = body; $("#profile-saved").classList.remove("hidden"); toast("Perfil salvo"); }
+  catch (err) { toast(err.message); }
+});
+$("#profile-form").addEventListener("input", () => $("#profile-saved").classList.add("hidden"));
+$("#reset-template").addEventListener("click", () => { $("#profile-form").elements.template.value = DEFAULT_TEMPLATE; });
+
+/* ---------- nova busca ---------- */
+$("#s-ufs").innerHTML = UFS.map(u => `<label class="pick"><input type="checkbox" value="${u}"><span>${u}</span></label>`).join("");
+$("#uf-clear").addEventListener("click", () => $$("#s-ufs input").forEach(i => i.checked = false));
+function openScan() {
+  if (S.job?.running) { toast("Já há uma busca em andamento"); return; }
+  const p = S.data?.scan_prefs || {};
+  $("#s-sectors").innerHTML = (S.data?.sectors || []).map(s => `<label class="pick"><input type="checkbox" value="${h(s.slug)}" ${(p.sectors || ["software"]).includes(s.slug) ? "checked" : ""}><span>${h(s.label)}</span></label>`).join("");
+  $$("#s-ufs input").forEach(i => i.checked = (p.ufs || []).includes(i.value));
+  $("#s-min").value = p.min_value ?? 5000; $("#s-max").value = p.max_value ?? 60000;
+  $("#s-days").value = String(p.days ?? 30);
+  $$("input[name=depth]").forEach(r => r.checked = r.value === (p.depth || "rapida"));
+  $("#s-companies").checked = p.companies ?? true; $("#s-docs").checked = p.documents ?? false;
+  $("#s-ai").checked = !!(p.ai && S.data?.ai_enabled);
+  // Sem chave de API a ficha é feita colando o pedido numa conversa, licitação a licitação.
+  $("#s-ai").closest("label").classList.toggle("hidden", !S.data?.ai_enabled);
+  $("#scan-error").classList.add("hidden");
+  $("#scan-dialog").showModal();
+}
+$("#open-scan").addEventListener("click", openScan);
+$("#sec-tech").addEventListener("click", () => { const tech = new Set(S.data.sectors.filter(s => s.tech).map(s => s.slug)); $$("#s-sectors input").forEach(i => i.checked = tech.has(i.value)); });
+$("#sec-all").addEventListener("click", () => $$("#s-sectors input").forEach(i => i.checked = true));
+$("#scan-form").addEventListener("submit", async e => {
+  if (e.submitter?.value === "cancel") return;
+  e.preventDefault();
+  const body = {
+    sectors: $$("#s-sectors input:checked").map(i => i.value), ufs: $$("#s-ufs input:checked").map(i => i.value),
+    min_value: +$("#s-min").value || 0, max_value: +$("#s-max").value || 0, days: +$("#s-days").value,
+    depth: $("input[name=depth]:checked")?.value || "rapida", companies: $("#s-companies").checked, documents: $("#s-docs").checked,
+    ai: $("#s-ai").checked,
+  };
+  const err = $("#scan-error");
+  if (!body.sectors.length) { err.textContent = "Escolha ao menos um setor."; err.classList.remove("hidden"); return; }
+  if (body.min_value > body.max_value) { err.textContent = "O valor inicial é maior que o final."; err.classList.remove("hidden"); return; }
+  try { await api("/api/scan", body); S.data.scan_prefs = body; $("#scan-dialog").close(); pollScan(); }
+  catch (ex) { err.textContent = ex.message; err.classList.remove("hidden"); }
+});
+
+const fmtElapsed = s => s < 60 ? `${s}s` : `${Math.floor(s / 60)}min ${String(s % 60).padStart(2, "0")}s`;
+async function pollScan() {
+  clearTimeout(S.polling);
+  let j; try { j = await api("/api/scan"); } catch { S.polling = setTimeout(pollScan, 5000); return; }
+  const was = S.job?.running; S.job = j;
+  const bar = $("#scanbar");
+  $("#open-scan").disabled = j.running;
+  if (was !== j.running && S.tab === "ops" && S.data) renderDetail();
+  if (j.running) {
+    const secs = Math.max(0, Math.round((Date.now() - parseDate(j.started)?.getTime()) / 1000) || 0);
+    const last = j.log.length ? " · " + j.log[j.log.length - 1] : "";
+    bar.className = "scanbar";
+    const what = j.kind === "analyze" ? "Analisando edital com IA…" : j.kind === "match" ? "Buscando empresas com contratos semelhantes…" : "Buscando licitações…";
+    bar.innerHTML = `<span class="spin" aria-hidden="true"></span><span>${what} ${fmtElapsed(secs)}. Você pode continuar usando a página.${h(last)}</span>`;
+    S.polling = setTimeout(pollScan, 2000);
+  } else if (was) {
+    const ok = j.code === 0 || j.code === 4, partial = j.code === 5;
+    bar.className = "scanbar " + (ok ? "done" : partial ? "" : "fail");
+    const msg = j.log.filter(l => !/^Fornecedores:|^IA: analisando/.test(l)).slice(-1)[0] || "";
+    const name = j.kind === "analyze" ? "Análise" : j.kind === "match" ? "Busca de empresas" : "Busca";
+    bar.innerHTML = `<span>${ok ? name + " concluída." : partial ? name + " concluída, mas a IA falhou em alguma licitação." : name + " falhou (código " + h(j.code) + ")."} ${h(msg)}</span><span class="spacer"></span><button class="btn small" id="scanbar-close">Fechar</button>`;
+    $("#scanbar-close").onclick = () => bar.classList.add("hidden");
+    await load();
+  }
+}
+
+window.addEventListener("hashchange", () => { const id = decodeURIComponent(location.hash.slice(1)); if (id && id !== S.sel) openOp(id); });
+load().then(pollScan);
+</script>
+</body>
+</html>

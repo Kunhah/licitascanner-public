@@ -1,0 +1,37 @@
+services:
+  licitascanner:
+    build:
+      context: .
+      args:
+        WITH_PDFTOTEXT: ${WITH_PDFTOTEXT:-false}
+    image: licitascanner:latest
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-America/Sao_Paulo}
+      RUN_AT: ${RUN_AT:-08:00}
+      RUN_ON_START: ${RUN_ON_START:-false}
+      LICITASCANNER_ARGS: ${LICITASCANNER_ARGS:-}
+      WEB: ${WEB:-true}
+      LICITASCANNER_WEB_PASSWORD: ${LICITASCANNER_WEB_PASSWORD:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      LICITASCANNER_AI_MODEL: ${LICITASCANNER_AI_MODEL:-claude-opus-5-5}
+      LICITASCANNER_AI_EFFORT: ${LICITASCANNER_AI_EFFORT:-high}
+      LICITASCANNER_CONTACT: ${LICITASCANNER_CONTACT:-}
+      WHATSAPP_TOKEN: ${WHATSAPP_TOKEN:-}
+      WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+      WHATSAPP_TO: ${WHATSAPP_TO:-}
+      WHATSAPP_TEMPLATE: ${WHATSAPP_TEMPLATE:-}
+      WHATSAPP_TEMPLATE_LANG: ${WHATSAPP_TEMPLATE_LANG:-pt_BR}
+      WHATSAPP_API_VERSION: ${WHATSAPP_API_VERSION:-v23.0}
+    ports:
+      - "${WEB_PORT:-8080}:8080"
+    volumes:
+      - licitascanner-data:/data
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+volumes:
+  licitascanner-data:
